@@ -22,6 +22,7 @@ from app.services.openai_service import (
     analyze_resume,
     compare_resumes,
     rewrite_section,
+    check_openai_health,
 )
 
 # Initialize FastAPI app
@@ -52,10 +53,35 @@ async def health_check():
     return {"status": "ok"}
 
 
+@app.post("/health/openai")
+async def check_openai_api_health(api_key: str = Form(None)):
+    """
+    Check OpenAI API health and quota status
+    
+    - **api_key**: Optional OpenAI API key. If not provided, uses the key from .env file.
+    
+    Returns health status and error details if API is not accessible.
+    """
+    try:
+        result = check_openai_health(api_key if api_key else None)
+        status_code = 200 if result["status"] == "healthy" else 503
+        return JSONResponse(status_code=status_code, content=result)
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "message": f"Error checking OpenAI API: {str(e)}",
+                "error_type": "check_error"
+            }
+        )
+
+
 @app.post("/analyze", response_model=AnalyzeResponse)
 async def analyze(
     resume: UploadFile = File(...),
     job_description: str = Form(...),
+    api_key: str = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -63,6 +89,7 @@ async def analyze(
     
     - **resume**: PDF file (max 10MB)
     - **job_description**: Job description text
+    - **api_key**: Optional OpenAI API key. If not provided, uses the key from .env file.
     """
     try:
         # Validate inputs
@@ -73,7 +100,7 @@ async def analyze(
         resume_text = extract_text_from_pdf(resume)
         
         # Analyze using OpenAI
-        analysis_result = analyze_resume(resume_text, job_description)
+        analysis_result = analyze_resume(resume_text, job_description, api_key if api_key else None)
         
         # Generate unique result ID
         result_id = str(uuid.uuid4())
@@ -99,6 +126,9 @@ async def analyze(
         
     except HTTPException:
         raise
+    except ValueError as e:
+        # Handle API key and quota errors
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -128,7 +158,8 @@ async def get_result(result_id: str, db: Session = Depends(get_db)):
 async def compare(
     resume_1: UploadFile = File(...),
     resume_2: UploadFile = File(...),
-    job_description: str = Form(...)
+    job_description: str = Form(...),
+    api_key: str = Form(None)
 ):
     """
     Compare two resumes against the same job description
@@ -136,6 +167,7 @@ async def compare(
     - **resume_1**: First PDF resume
     - **resume_2**: Second PDF resume
     - **job_description**: Job description text
+    - **api_key**: Optional OpenAI API key. If not provided, uses the key from .env file.
     """
     try:
         # Validate inputs
@@ -147,7 +179,7 @@ async def compare(
         resume_2_text = extract_text_from_pdf(resume_2)
         
         # Compare using OpenAI
-        comparison_result = compare_resumes(resume_1_text, resume_2_text, job_description)
+        comparison_result = compare_resumes(resume_1_text, resume_2_text, job_description, api_key if api_key else None)
         
         return CompareResponse(
             resume_1_score=comparison_result["resume_1_score"],
@@ -158,6 +190,9 @@ async def compare(
         
     except HTTPException:
         raise
+    except ValueError as e:
+        # Handle API key and quota errors
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -169,6 +204,7 @@ async def rewrite(request: RewriteRequest):
     
     - **section_text**: The text to rewrite
     - **job_description**: Job description for context
+    - **api_key**: Optional OpenAI API key. If not provided, uses the key from .env file.
     """
     try:
         # Validate inputs
@@ -178,7 +214,11 @@ async def rewrite(request: RewriteRequest):
             raise HTTPException(status_code=400, detail="job_description cannot be empty")
         
         # Rewrite using OpenAI
-        rewrite_result = rewrite_section(request.section_text, request.job_description)
+        rewrite_result = rewrite_section(
+            request.section_text, 
+            request.job_description, 
+            request.api_key if request.api_key else None
+        )
         
         return RewriteResponse(
             improved_text=rewrite_result["improved_text"],
@@ -187,6 +227,9 @@ async def rewrite(request: RewriteRequest):
         
     except HTTPException:
         raise
+    except ValueError as e:
+        # Handle API key and quota errors
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

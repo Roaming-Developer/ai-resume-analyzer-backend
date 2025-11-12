@@ -1,14 +1,81 @@
 """OpenAI API integration service"""
 import json
-from typing import List
-from openai import OpenAI
+from typing import Optional
+from openai import OpenAI, APIError, RateLimitError, AuthenticationError
 from app.config import get_openai_api_key
 
-# Initialize OpenAI client
-client = OpenAI(api_key=get_openai_api_key())
+
+def get_openai_client(api_key: Optional[str] = None) -> OpenAI:
+    """
+    Get OpenAI client with API key
+    
+    Args:
+        api_key: Optional API key. If not provided, uses environment variable.
+        
+    Returns:
+        OpenAI client instance
+    """
+    key = get_openai_api_key(api_key)
+    return OpenAI(api_key=key)
 
 
-def analyze_resume(resume_text: str, job_description: str) -> dict:
+def check_openai_health(api_key: Optional[str] = None) -> dict:
+    """
+    Check OpenAI API health and quota status
+    
+    Args:
+        api_key: Optional API key to test
+        
+    Returns:
+        dict with status, message, and error details if any
+    """
+    try:
+        client = get_openai_client(api_key)
+        
+        # Make a minimal test request to check API health
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": "test"}],
+            max_tokens=5
+        )
+        
+        return {
+            "status": "healthy",
+            "message": "OpenAI API is accessible and working",
+            "model": "gpt-4o-mini"
+        }
+        
+    except AuthenticationError as e:
+        return {
+            "status": "error",
+            "message": "Invalid API key. Please check your OpenAI API key.",
+            "error_type": "authentication_error",
+            "error_detail": str(e)
+        }
+    except RateLimitError as e:
+        return {
+            "status": "error",
+            "message": "API quota exceeded or rate limit reached. Please check your OpenAI account or wait before retrying.",
+            "error_type": "rate_limit_error",
+            "error_detail": str(e)
+        }
+    except APIError as e:
+        return {
+            "status": "error",
+            "message": f"OpenAI API error: {str(e)}",
+            "error_type": "api_error",
+            "error_detail": str(e)
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": f"Unexpected error checking OpenAI API: {str(e)}",
+            "error_type": "unknown_error",
+            "error_detail": str(e)
+        }
+
+
+def analyze_resume(resume_text: str, job_description: str, api_key: Optional[str] = None) -> dict:
     """
     Analyze a resume against a job description using OpenAI
     
@@ -38,6 +105,7 @@ Respond in JSON format with the following structure:
 """
 
     try:
+        client = get_openai_client(api_key)
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -58,13 +126,19 @@ Respond in JSON format with the following structure:
             "suggestions": result.get("suggestions", "")
         }
         
+    except AuthenticationError as e:
+        raise ValueError(f"Invalid OpenAI API key: {str(e)}")
+    except RateLimitError as e:
+        raise ValueError(f"OpenAI API quota exceeded or rate limit reached: {str(e)}")
+    except APIError as e:
+        raise Exception(f"OpenAI API error: {str(e)}")
     except json.JSONDecodeError as e:
         raise Exception(f"Failed to parse OpenAI response as JSON: {str(e)}")
     except Exception as e:
         raise Exception(f"OpenAI API error: {str(e)}")
 
 
-def compare_resumes(resume_1_text: str, resume_2_text: str, job_description: str) -> dict:
+def compare_resumes(resume_1_text: str, resume_2_text: str, job_description: str, api_key: Optional[str] = None) -> dict:
     """
     Compare two resumes against a job description
     
@@ -97,6 +171,7 @@ Respond in JSON format with the following structure:
 """
 
     try:
+        client = get_openai_client(api_key)
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -121,13 +196,19 @@ Respond in JSON format with the following structure:
             "analysis_summary": result.get("analysis_summary", "")
         }
         
+    except AuthenticationError as e:
+        raise ValueError(f"Invalid OpenAI API key: {str(e)}")
+    except RateLimitError as e:
+        raise ValueError(f"OpenAI API quota exceeded or rate limit reached: {str(e)}")
+    except APIError as e:
+        raise Exception(f"OpenAI API error: {str(e)}")
     except json.JSONDecodeError as e:
         raise Exception(f"Failed to parse OpenAI response as JSON: {str(e)}")
     except Exception as e:
         raise Exception(f"OpenAI API error: {str(e)}")
 
 
-def rewrite_section(section_text: str, job_description: str) -> dict:
+def rewrite_section(section_text: str, job_description: str, api_key: Optional[str] = None) -> dict:
     """
     Rewrite a resume section to better match a job description
     
@@ -153,6 +234,7 @@ Respond in JSON format with the following structure:
 """
 
     try:
+        client = get_openai_client(api_key)
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -170,6 +252,12 @@ Respond in JSON format with the following structure:
             "reasoning": result.get("reasoning", "")
         }
         
+    except AuthenticationError as e:
+        raise ValueError(f"Invalid OpenAI API key: {str(e)}")
+    except RateLimitError as e:
+        raise ValueError(f"OpenAI API quota exceeded or rate limit reached: {str(e)}")
+    except APIError as e:
+        raise Exception(f"OpenAI API error: {str(e)}")
     except json.JSONDecodeError as e:
         raise Exception(f"Failed to parse OpenAI response as JSON: {str(e)}")
     except Exception as e:
