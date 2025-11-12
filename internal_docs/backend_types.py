@@ -37,6 +37,7 @@ class RewriteRequest(BaseModel):
     """Request body for POST /rewrite"""
     section_text: str
     job_description: str
+    api_key: Optional[str] = None
 
 
 class RewriteResponse(BaseModel):

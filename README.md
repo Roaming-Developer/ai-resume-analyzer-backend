@@ -9,6 +9,9 @@ FastAPI backend for analyzing resumes using OpenAI's GPT models. This API provid
 - **Resume Rewriting**: AI-powered rewriting of resume sections to better match job descriptions
 - **Result Storage**: Store and retrieve analysis results using SQLite database
 - **CORS Enabled**: Configured for frontend integration
+- **Optional API Keys**: Users can provide their own OpenAI API key in requests
+- **Health Checks**: Check OpenAI API health and quota status before making requests
+- **Error Handling**: Comprehensive error handling for API key, quota, and other OpenAI errors
 
 ## Requirements
 
@@ -76,6 +79,7 @@ Analyze a resume PDF against a job description.
 
 - `resume` (File): PDF file (max 10MB)
 - `job_description` (string): Job description text
+- `api_key` (string, optional): OpenAI API key. If not provided, uses key from .env file.
 
 **Response:**
 
@@ -104,6 +108,7 @@ Compare two resumes against the same job description.
 - `resume_1` (File): First PDF resume
 - `resume_2` (File): Second PDF resume
 - `job_description` (string): Job description text
+- `api_key` (string, optional): OpenAI API key. If not provided, uses key from .env file.
 
 **Response:**
 
@@ -125,7 +130,8 @@ Rewrite a resume section to better match a job description.
 ```json
 {
   "section_text": "Led team of developers...",
-  "job_description": "Looking for a senior developer..."
+  "job_description": "Looking for a senior developer...",
+  "api_key": "sk-..." // Optional: OpenAI API key
 }
 ```
 
@@ -149,6 +155,42 @@ Health check endpoint.
   "status": "ok"
 }
 ```
+
+### 6. POST `/health/openai`
+
+Check OpenAI API health and quota status.
+
+**Request:** `application/x-www-form-urlencoded`
+
+- `api_key` (string, optional): OpenAI API key to test. If not provided, uses key from .env file.
+
+**Response (200 OK):**
+
+```json
+{
+  "status": "healthy",
+  "message": "OpenAI API is accessible and working",
+  "model": "gpt-4o-mini"
+}
+```
+
+**Response (503 Service Unavailable):**
+
+```json
+{
+  "status": "error",
+  "message": "API quota exceeded or rate limit reached...",
+  "error_type": "rate_limit_error",
+  "error_detail": "..."
+}
+```
+
+**Error Types:**
+
+- `authentication_error`: Invalid API key
+- `rate_limit_error`: Quota exceeded or rate limit reached
+- `api_error`: General OpenAI API error
+- `unknown_error`: Unexpected error
 
 ## Project Structure
 
@@ -228,4 +270,19 @@ The project follows PEP 8 style guidelines. Consider using:
 - PDF files are validated for type and size before processing
 - All responses are JSON formatted
 - CORS is enabled for frontend integration
+- **API Key Management**: Users can provide their own OpenAI API key in requests. If not provided, the backend uses the key from `.env` file.
+- **Health Checks**: Use `POST /health/openai` to check API health and quota before making requests.
+- **Error Handling**: The API returns specific error types for authentication, rate limits, and other OpenAI errors.
+
+## Frontend Integration
+
+For detailed frontend integration instructions, see **[FRONTEND_INTEGRATION.md](./FRONTEND_INTEGRATION.md)**.
+
+Key points for frontend developers:
+
+1. Check OpenAI health on app load using `POST /health/openai`
+2. Allow users to provide their own API key if backend key is missing/invalid
+3. Pass the API key in all requests that require OpenAI
+4. Handle quota and authentication errors gracefully
+5. Store API keys securely (localStorage, etc.)
 
