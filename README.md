@@ -229,6 +229,3 @@ The project follows PEP 8 style guidelines. Consider using:
 - All responses are JSON formatted
 - CORS is enabled for frontend integration
 
-## License
-
-[Add your license here]
